@@ -1,12 +1,18 @@
 # Historia zmian
 
+## 2026-12-03 — kontrahent, trzy kolory, przyciski i wyszukiwanie w podglądzie
+- Planer: pole **Kontrahent** na zleceniu (podpowiedzi z już użytych nazw), kontrahent w dymku; paleta kolorów zawężona do czerwonego, zielonego i pomarańczowego + wolny wybór.
+- Podgląd: kontrahent w karcie szczegółów, przyciski dzień/tydzień i widok 1/2/3/5/7 dni (pod mysz i dotyk, pilot bez zmian), wyszukiwanie po nazwie i kontrahencie.
+- Baza: `sql/planowanie/09-plan-kontrahent.sql` (uruchomić przed wgraniem nowego planera).
+
 ## 2026-11-19 — wspólne repozytorium
 - Awizacje, Planer produkcji i podgląd planu przeniesione do jednego repozytorium `interbox-apps`.
 - Wzornik **INTER-BOX UI v1** (`wspolne/interbox-ui-v1.css`, `katalog/`).
 - Struktura bazy w `sql/` (bez danych firmy).
 
 ## Planer produkcji
-- **v19** — wygląd INTER-BOX UI (jak Awizacje); zrobione zlecenia przekreślone i wyszarzone.
+- **v20** — pole „Kontrahent” na zleceniu, trzy kolory + wolny wybór.
+- v19 — wygląd INTER-BOX UI (jak Awizacje); zrobione zlecenia przekreślone i wyszarzone.
 - v18 — nazwa „Planer produkcji”.
 - v17 — logowanie w stylu Awizacji, bez mignięcia po F5.
 - v16 — szersze okno zadania; zamyka je tylko Zapisz / Anuluj.
@@ -14,7 +20,10 @@
 - v14 — plan w bazie Supabase, logowanie, praca na żywo kilku planistów.
 
 ## Plan produkcji (podgląd TV / sprzedaż)
-- **v4.2** — pola logowania tej samej wielkości co w pozostałych aplikacjach.
+- **v7** — wyszukiwanie po nazwie i kontrahencie (reszta zleceń znika).
+- v6 — przyciski dzień/tydzień i widok 1/2/3/5/7 dni pod mysz i dotyk.
+- v5 — kontrahent w karcie szczegółów.
+- v4.2 — pola logowania tej samej wielkości co w pozostałych aplikacjach.
 - v4.1 — godziny widoczne na każdym kafelku (także krótkich zleceń).
 - v4 — logowanie w stylu Awizacji.
 - v3 — dzwonek z planera zamiast odświeżania co 5 minut.

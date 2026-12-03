@@ -859,8 +859,9 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
     <label class="checkboxLabel"><input type="checkbox" id="visNote"> Uwagi (notatki)</label>
     <label class="checkboxLabel"><input type="checkbox" id="visQty"> Ilość sztuk</label>
     <label class="checkboxLabel"><input type="checkbox" id="visMaterialQty"> Ilość surowca</label>
+    <label class="checkboxLabel"><input type="checkbox" id="visContractor"> Kontrahent</label>
   </div>
-  <p class="panelHint">Nazwa, numer zlecenia, typ surowca, godziny, maszyna i „zrobione” są widoczne zawsze. Prędkości i pola kalkulatora nigdy nie trafiają do sprzedaży. Zmiana zapisuje się od razu.</p>
+  <p class="panelHint">Nazwa, numer zlecenia, typ surowca, godziny, maszyna i „zrobione” są widoczne zawsze. Kontrahent jest domyślnie włączony. Prędkości i pola kalkulatora nigdy nie trafiają do sprzedaży. Zmiana zapisuje się od razu.</p>
   <div class="panelButtons">
     <button id="btnCloseVisibility">Zamknij</button>
   </div>
@@ -900,6 +901,10 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
     <h3 id="modalTitle">Zadanie</h3>
     <label>Nazwa
       <input type="text" id="fLabel">
+    </label>
+    <label>Kontrahent
+      <input type="text" id="fContractor" list="contractorList" autocomplete="off" placeholder="wpisz nazwę — program podpowie wcześniej użytych">
+      <datalist id="contractorList"></datalist>
     </label>
     <label>Numer zlecenia
       <input type="text" id="fOrderNumber">
@@ -1007,27 +1012,13 @@ const DEFAULT_MACHINES = [
   "Sklejarka 1", "Sklejarka 2", "Sklejarka IIcz.", "Kaszerownica", "E-commerce"
 ];
 const COLORS = [
-  { c: "#3b82f6", label: "Produkcja (niebieski)" },
-  { c: "#0ea5e9", label: "Produkcja (jasnoniebieski)" },
-  { c: "#2563eb", label: "Produkcja (ciemnoniebieski)" },
-  { c: "#6366f1", label: "Produkcja (indygo)" },
-  { c: "#f59e0b", label: "Przezbrojenie (pomarańczowy)" },
-  { c: "#f97316", label: "Przezbrojenie (ciemnopomarańczowy)" },
-  { c: "#eab308", label: "Przezbrojenie (żółty)" },
-  { c: "#10b981", label: "Wysyłka / zamówienie (zielony)" },
-  { c: "#059669", label: "Wysyłka (ciemnozielony)" },
-  { c: "#84cc16", label: "Wysyłka (limonkowy)" },
-  { c: "#14b8a6", label: "Inne (turkusowy)" },
-  { c: "#ef4444", label: "Awaria / serwis (czerwony)" },
-  { c: "#dc2626", label: "Awaria (ciemnoczerwony)" },
-  { c: "#f43f5e", label: "Awaria (różowoczerwony)" },
-  { c: "#a855f7", label: "Inne (fioletowy)" },
-  { c: "#8b5cf6", label: "Inne (fiolet ciemny)" },
-  { c: "#ec4899", label: "Inne (różowy)" },
-  { c: "#6b7280", label: "Przerwa (szary)" },
-  { c: "#374151", label: "Przerwa (ciemnoszary)" },
-  { c: "#0f172a", label: "Przerwa (grafitowy)" }
+  { c: "#dc2626", label: "Czerwony" },
+  { c: "#84cc16", label: "Zielony" },
+  { c: "#f97316", label: "Pomarańczowy" }
 ];
+// The three shades the planners already use. New tasks start green. Any other colour comes
+// from the free colour picker; tasks that already have some other colour keep it.
+const DEFAULT_COLOR = "#84cc16";
 const DAYS_VISIBLE = 14;
 const MIN_DURATION = 0.25; // 15 min
 const MIN_CREATE_PX = 8;
@@ -1431,10 +1422,10 @@ function rowToTask(r) {
   return {
     id: r.id, machine: r.maszyna, date: r.data,
     start: num(r.start_h), end: num(r.koniec_h), endNextDay: !!r.po_polnocy,
-    label: r.nazwa || "", orderNumber: r.nr_zlecenia || "", materialType: r.typ_surowca || "",
+    label: r.nazwa || "", contractor: r.kontrahent || "", orderNumber: r.nr_zlecenia || "", materialType: r.typ_surowca || "",
     materialQty: r.ilosc_surowca || "",
     qty: (r.ilosc === null || r.ilosc === undefined) ? null : r.ilosc,
-    color: r.kolor || "#3b82f6", note: r.uwagi || "", done: !!r.zrobione,
+    color: r.kolor || DEFAULT_COLOR, note: r.uwagi || "", done: !!r.zrobione,
     calcProduct: r.produkt_kalk || "",
     calcSheets: (r.arkusze_kalk === null || r.arkusze_kalk === undefined) ? null : r.arkusze_kalk
   };
@@ -1444,10 +1435,10 @@ function taskToRow(t) {
     id: String(t.id), maszyna: t.machine, data: t.date,
     start_h: round4(clamp(num(t.start), 0, 24)), koniec_h: round4(clamp(num(t.end), 0, 24)),
     po_polnocy: !!t.endNextDay,
-    nazwa: t.label || "", nr_zlecenia: t.orderNumber || "", typ_surowca: t.materialType || "",
+    nazwa: t.label || "", kontrahent: String(t.contractor || "").replace(/\s+/g, " ").trim(), nr_zlecenia: t.orderNumber || "", typ_surowca: t.materialType || "",
     ilosc_surowca: (t.materialQty === undefined || t.materialQty === null) ? "" : String(t.materialQty),
     ilosc: (t.qty === undefined || t.qty === null || t.qty === "") ? null : Math.round(num(t.qty)),
-    kolor: t.color || "#3b82f6", uwagi: t.note || "", zrobione: !!t.done,
+    kolor: t.color || DEFAULT_COLOR, uwagi: t.note || "", zrobione: !!t.done,
     produkt_kalk: t.calcProduct || "",
     arkusze_kalk: t.calcSheets ? Math.round(num(t.calcSheets)) : null
   };
@@ -1560,11 +1551,12 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 // ----- what sales can see (setting stored in the database) -----
-let visibility = { note: true, qty: true, materialQty: true };
+let visibility = { note: true, qty: true, materialQty: true, contractor: true };
 function fillVisibilityPanel() {
   document.getElementById("visNote").checked = !!visibility.note;
   document.getElementById("visQty").checked = !!visibility.qty;
   document.getElementById("visMaterialQty").checked = !!visibility.materialQty;
+  document.getElementById("visContractor").checked = !!visibility.contractor;
   document.getElementById("visHint").textContent = "";
 }
 async function saveVisibility() {
@@ -1572,7 +1564,8 @@ async function saveVisibility() {
   const next = {
     note: document.getElementById("visNote").checked,
     qty: document.getElementById("visQty").checked,
-    materialQty: document.getElementById("visMaterialQty").checked
+    materialQty: document.getElementById("visMaterialQty").checked,
+    contractor: document.getElementById("visContractor").checked
   };
   try {
     await DB.upsert("plan_ustawienia", [{ klucz: "pokaz_sprzedazy", wartosc: next }], "klucz");
@@ -1628,7 +1621,7 @@ async function loadAllFromDb() {
   speedRows = sRows;
   rebuildSpeedIndex();
   const vis = uRows.find(u => u.klucz === "pokaz_sprzedazy");
-  visibility = Object.assign({ note: true, qty: true, materialQty: true }, vis ? vis.wartosc : {});
+  visibility = Object.assign({ note: true, qty: true, materialQty: true, contractor: true }, vis ? vis.wartosc : {});
   syncedTasks = taskRowsSnapshot();
   syncedMachines = state.machines.slice();
   try {
@@ -1767,6 +1760,7 @@ function showNoteTooltip(target, task) {
     tip.appendChild(lineEl);
   }
   if (task.done) appendLine("✓ Zrobione");
+  if (task.contractor && String(task.contractor).trim()) appendLine(`Kontrahent: ${task.contractor}`);
   if (task.orderNumber && task.orderNumber.trim()) appendLine(`Nr zlecenia: ${task.orderNumber}`);
   if (task.materialType && task.materialType.trim()) appendLine(`Typ surowca: ${task.materialType}`);
   if (task.materialQty && String(task.materialQty).trim()) appendLine(`Ilość surowca: ${task.materialQty}`);
@@ -1954,7 +1948,7 @@ function renderTask(cell, task, overlap, dayWidth, frag) {
   const width = (frag.dispEnd - frag.dispStart) * state.pxPerHour;
   el.style.left = clamp(left, 0, dayWidth) + "px";
   el.style.width = Math.max(width, 4) + "px";
-  el.style.background = task.color || "#3b82f6";
+  el.style.background = task.color || DEFAULT_COLOR;
   el.dataset.taskId = task.id;
 
   const labelSpan = document.createElement("span");
@@ -2031,7 +2025,7 @@ function attachCellCreateHandler(cell) {
         id: null,
         machine, date,
         start, end,
-        label: "", color: COLORS[0].c, note: ""
+        label: "", color: DEFAULT_COLOR, note: ""
       }, true);
     }
     document.addEventListener("pointermove", onMove);
@@ -2296,7 +2290,7 @@ function attachTaskCopyDragHandler(el, task) {
     ghost.style.position = "fixed";
     ghost.style.width = Math.max(state.pxPerHour * durationHours, 4) + "px";
     ghost.style.height = "28px";
-    ghost.style.background = task.color || "#3b82f6";
+    ghost.style.background = task.color || DEFAULT_COLOR;
     ghost.style.pointerEvents = "none";
     ghost.style.zIndex = "999";
     ghost.style.opacity = "0.85";
@@ -2918,6 +2912,48 @@ function updateTimeEstimate(apply) {
   show(`${summary}. Pewność: ${conf.label}.`, conf.cls);
 }
 
+// Contractors are not a separate list: the suggestions are the names already used on any
+// task (shared by all planners because the tasks are). A new contractor appears by typing it.
+function normContractor(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function contractorNames() {
+  const byKey = new Map();   // lower-case name -> { spelling: how many tasks use it }
+  for (const t of state.tasks) {
+    const n = normContractor(t.contractor);
+    if (!n) continue;
+    const key = n.toLocaleLowerCase("pl");
+    const variants = byKey.get(key) || new Map();
+    variants.set(n, (variants.get(n) || 0) + 1);
+    byKey.set(key, variants);
+  }
+  return [...byKey.values()]
+    .map(v => [...v.entries()].sort((a, b) => b[1] - a[1])[0][0])
+    .sort((a, b) => a.localeCompare(b, "pl"));
+}
+// Typing a known name in other letters ("kowalski sp.") reuses the spelling already in use,
+// so the same contractor never ends up written two ways. The task being edited doesn't count.
+function canonicalContractor(typed, excludeTaskId) {
+  const n = normContractor(typed);
+  if (!n) return "";
+  const key = n.toLocaleLowerCase("pl");
+  const seen = new Map();
+  for (const t of state.tasks) {
+    if (excludeTaskId && t.id === excludeTaskId) continue;
+    const other = normContractor(t.contractor);
+    if (other && other.toLocaleLowerCase("pl") === key) seen.set(other, (seen.get(other) || 0) + 1);
+  }
+  if (!seen.size) return n;
+  return [...seen.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+function fillContractorList() {
+  const list = document.getElementById("contractorList");
+  list.innerHTML = "";
+  for (const name of contractorNames()) {
+    const opt = document.createElement("option");
+    opt.value = name;
+    list.appendChild(opt);
+  }
+}
+
 function openEditModal(task, isNew) {
   editingTask = { ...task, _isNew: isNew };
   shiftAllMinutes = 0;
@@ -2925,6 +2961,8 @@ function openEditModal(task, isNew) {
   document.getElementById("shiftAllSection").classList.toggle("hidden", isNew);
   document.getElementById("modalTitle").textContent = isNew ? "Nowe zadanie" : "Edytuj zadanie";
   document.getElementById("fLabel").value = task.label || "";
+  fillContractorList();
+  document.getElementById("fContractor").value = task.contractor || "";
   document.getElementById("fOrderNumber").value = task.orderNumber || "";
   document.getElementById("fMaterialType").value = task.materialType || "";
   document.getElementById("fMaterialQty").value = task.materialQty || "";
@@ -2941,8 +2979,8 @@ function openEditModal(task, isNew) {
   document.getElementById("fCalcSheets").value = task.calcSheets ? task.calcSheets : "";
   updateTimeEstimate(false);
   document.getElementById("fQty").value = (task.qty !== undefined && task.qty !== null) ? task.qty : "";
-  document.getElementById("fColor").value = task.color || COLORS[0].c;
-  buildColorSwatches(task.color || COLORS[0].c);
+  document.getElementById("fColor").value = task.color || DEFAULT_COLOR;
+  buildColorSwatches(task.color || DEFAULT_COLOR);
   document.getElementById("fNote").value = task.note || "";
   document.getElementById("fDone").checked = !!task.done;
   document.getElementById("btnDeleteTask").classList.toggle("hidden", isNew);
@@ -2962,6 +3000,7 @@ function saveTaskFromModal() {
     return;
   }
   const label = document.getElementById("fLabel").value.trim();
+  const contractor = canonicalContractor(document.getElementById("fContractor").value, editingTask._isNew ? null : editingTask.id);
   const orderNumber = document.getElementById("fOrderNumber").value.trim();
   const materialType = document.getElementById("fMaterialType").value.trim();
   const materialQty = document.getElementById("fMaterialQty").value.trim();
@@ -2996,11 +3035,11 @@ function saveTaskFromModal() {
   snapshot();
   let savedTask;
   if (editingTask._isNew) {
-    savedTask = { id: uid(), machine, date, start, end, endNextDay, label, orderNumber, materialType, materialQty, qty, color, note, done, calcProduct, calcSheets };
+    savedTask = { id: uid(), machine, date, start, end, endNextDay, label, contractor, orderNumber, materialType, materialQty, qty, color, note, done, calcProduct, calcSheets };
     state.tasks.push(savedTask);
   } else {
     savedTask = state.tasks.find(x => x.id === editingTask.id);
-    if (savedTask) Object.assign(savedTask, { machine, date, start, end, endNextDay, label, orderNumber, materialType, materialQty, qty, color, note, done, calcProduct, calcSheets });
+    if (savedTask) Object.assign(savedTask, { machine, date, start, end, endNextDay, label, contractor, orderNumber, materialType, materialQty, qty, color, note, done, calcProduct, calcSheets });
   }
   for (const t of shiftedAlong) applyAbsRange(t, taskAbsStart(t) + shiftAllMinutes, taskAbsEnd(t) + shiftAllMinutes);
   pushChainForward(machine, savedTask.id, anchorAbsStart, newAbsEnd);
@@ -3222,7 +3261,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnCloseVisibility").addEventListener("click", () => {
     document.getElementById("visibilityPanel").classList.add("hidden");
   });
-  ["visNote", "visQty", "visMaterialQty"].forEach(id => {
+  ["visNote", "visQty", "visMaterialQty", "visContractor"].forEach(id => {
     document.getElementById(id).addEventListener("change", saveVisibility);
   });
 

@@ -7,7 +7,7 @@ Każdy plik można uruchomić ponownie — niczego nie kasuje (wyjątek opisany 
 `00-baza.sql` (tabele, funkcje, zabezpieczenia RLS), potem po kolei: v1.2 … v1.13.
 
 ## planowanie/
-`02-plan-dostep-i-konta.sql` → `04-plan-dane.sql` → `07-plan-podglad-okno.sql`.
+`02-plan-dostep-i-konta.sql` → `04-plan-dane.sql` → `07-plan-podglad-okno.sql` → `09-plan-kontrahent.sql`.
 `02-wycofanie.sql` — cofnięcie zmian z pliku 02 (tylko w razie problemów).
 
 ## Czego tu celowo nie ma

@@ -225,6 +225,22 @@ html.mouseActive, html.mouseActive body { cursor: default; }
   pointer-events: none;
 }
 #hintBar.show { opacity: 1; }
+/* Toolbar for mouse / touch: it appears at the first mouse move or tap and stays; on a TV driven
+   only by a remote it never shows, so the wallboard stays clean. */
+#toolbar { display: none; flex: none; align-items: center; gap: 0.6vw; padding: 0.7vh 1.2vw; background: #0b121b; border-bottom: 1px solid var(--line); }
+html.pointerMode #toolbar { display: flex; flex-wrap: wrap; }
+html.pointerMode, html.pointerMode body { cursor: default; }
+#toolbar button { font: inherit; font-size: clamp(13px, 2vh, 22px); color: var(--text); background: var(--panel); border: 1px solid #3a4d63; border-radius: 0.6vh; padding: 0.5vh 1.1vw; min-height: 34px; min-width: 34px; cursor: pointer; }
+#toolbar button:hover { background: #1d3550; border-color: #5b7592; }
+#toolbar button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+#toolbar .tbSep { width: 1px; align-self: stretch; background: var(--line); margin: 0 0.4vw; }
+#toolbar input { font: inherit; font-size: clamp(13px, 2vh, 22px); color: var(--text); background: #0f1722; border: 1px solid #3a4d63; border-radius: 0.6vh; padding: 0.5vh 0.8vw; min-height: 34px; width: min(22vw, 320px); user-select: text; }
+#toolbar input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+#toolbar button.tbOk { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; }
+#toolbar button.tbOk:hover { background: #1d4ed8; }
+#searchInfo { color: var(--muted); font-size: clamp(12px, 1.9vh, 20px); white-space: nowrap; }
+#filterChip { display: none; padding: 0.2em 0.8em; border-radius: 999px; background: #2563eb; color: #fff; font-weight: 700; font-size: clamp(11px, 1.8vh, 24px); white-space: nowrap; cursor: pointer; max-width: 28vw; overflow: hidden; text-overflow: ellipsis; }
+#toolbar .tbLabel { color: var(--muted); font-size: clamp(12px, 1.9vh, 20px); white-space: nowrap; }
 #userBox { margin-left: 14px; font-size: 14px; opacity: .85; white-space: nowrap; }
 #userBox a { color: inherit; margin-left: 6px; }
 /* ---------- logowanie w stylu Awizacji ---------- */
@@ -273,10 +289,30 @@ html.mouseActive, html.mouseActive body { cursor: default; }
     <div class="title">Plan produkcji</div>
     <div id="range"></div>
     <div id="topRight">
+      <span id="filterChip" title="Kliknij, żeby wyczyścić wyszukiwanie"></span>
       <span id="viewChip"></span>
       <div id="status"><span class="dot"></span><span id="statusText">Wczytywanie…</span></div>
       <span id="userBox"><span id="userName"></span> <a id="logoutLink" href="#">wyloguj</a></span>
     </div>
+  </div>
+  <div id="toolbar" aria-label="Przeglądanie planu">
+    <button type="button" tabindex="-1" data-nav="-7" title="Tydzień wstecz">‹ tydzień</button>
+    <button type="button" tabindex="-1" data-nav="-1" title="Dzień wstecz">‹ dzień</button>
+    <button type="button" tabindex="-1" data-nav="today" title="Wróć do dzisiaj">Dziś</button>
+    <button type="button" tabindex="-1" data-nav="1" title="Dzień naprzód">dzień ›</button>
+    <button type="button" tabindex="-1" data-nav="7" title="Tydzień naprzód">tydzień ›</button>
+    <span class="tbSep"></span>
+    <span class="tbLabel">Dni na ekranie:</span>
+    <button type="button" tabindex="-1" data-days="1">1</button>
+    <button type="button" tabindex="-1" data-days="2">2</button>
+    <button type="button" tabindex="-1" data-days="3">3</button>
+    <button type="button" tabindex="-1" data-days="5">5</button>
+    <button type="button" tabindex="-1" data-days="7">7</button>
+    <span class="tbSep"></span>
+    <input type="search" id="searchInput" placeholder="Szukaj: nazwa lub kontrahent" autocomplete="off" spellcheck="false">
+    <button type="button" tabindex="-1" data-search="ok" class="tbOk">OK</button>
+    <button type="button" tabindex="-1" data-search="clear" title="Wyczyść wyszukiwanie">✕</button>
+    <span id="searchInfo"></span>
   </div>
   <div id="grid"></div>
 </div>
@@ -344,7 +380,8 @@ const LOAD_MS = 60 * 60 * 1000;          // safety net only — normally the bel
 const LIVE_STALE_MS = 65 * 60 * 1000;
 const RENDER_MS = 30 * 1000;
 const STALE_MS = 15 * 60 * 1000;
-const INACTIVITY_MS = 3 * 60 * 1000;
+const INACTIVITY_MS = 3 * 60 * 1000;           // remote only: back to the default view after 3 minutes
+const POINTER_INACTIVITY_MS = 30 * 60 * 1000;  // mouse / touch in use: someone is reading, give them 30 minutes
 const HINT_MS = 7000;
 const CACHE_KEY = "planProdukcjiTV_cache_v1";
 const DEFAULT_MACHINES = [
@@ -362,6 +399,7 @@ let daysShown = BASE_DAYS;
 let selMode = false;
 let selKey = null;
 let lastKeyAt = 0;
+let pointerMode = false;
 let hoverActive = false;
 let hintTimer = null;
 
@@ -689,6 +727,7 @@ function render() {
     (byCell[key] = byCell[key] || []).push(frag);
   }
   state.tasks.forEach((t, idx) => {
+    if (searchActive() && !taskMatchesSearch(t)) return;   // search: everything else disappears
     const id = t.id !== undefined && t.id !== null ? t.id : "i" + idx;
     if (t.endNextDay) {
       addFragment(t.machine + "|" + t.date, { task: t, id, dispStart: t.start, dispEnd: 24, part: "first" });
@@ -780,6 +819,7 @@ function showDetail(el) {
   const { startLabel, endLabel } = formatTaskTimeRange(task);
   detailLine(box, "", `${task.label || "(bez nazwy)"} · ${startLabel}–${endLabel}`, "dTitle");
   if (task.done) detailLine(box, "", "✓ Zrobione", "dDone");
+  if (task.contractor && String(task.contractor).trim()) detailLine(box, "Kontrahent:", String(task.contractor));
   detailLine(box, "Maszyna:", String(task.machine));
   const dur = taskDurationText(task);
   if (dur) detailLine(box, "Czas:", dur);
@@ -870,10 +910,99 @@ function moveSelection(dir) {
 }
 
 // ---------- View control ----------
-function viewIsCustom() { return offsetDays !== 0 || daysShown !== BASE_DAYS; }
+function viewIsCustom() { return offsetDays !== 0 || daysShown !== BASE_DAYS || searchActive(); }
+
+// ---------- Search by name / contractor ----------
+// "OK" (or Enter) hides every task that doesn't match; all words typed must appear in the
+// name + contractor (case and Polish letters don't matter). If nothing matches in the days on
+// screen, the view jumps to the nearest matching day.
+let searchText = "";
+let searchTokens = [];
+function foldText(s) {
+  return String(s || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+function searchActive() { return searchTokens.length > 0; }
+function taskMatchesSearch(t) {
+  if (!searchTokens.length) return true;
+  const hay = foldText((t.label || "") + " " + (t.contractor || ""));
+  return searchTokens.every(tok => hay.includes(tok));
+}
+function dayDiff(fromIso, toIso) {
+  return Math.round((new Date(toIso + "T00:00:00") - new Date(fromIso + "T00:00:00")) / 86400000);
+}
+function taskVisibleInView(t) {
+  const today = isoFromDate(new Date());
+  const first = dayDiff(today, t.date), last = first + (t.endNextDay ? 1 : 0);
+  return last >= offsetDays && first <= offsetDays + daysShown - 1;
+}
+function updateSearchInfo() {
+  const info = document.getElementById("searchInfo");
+  const chip = document.getElementById("filterChip");
+  if (!searchActive()) { info.textContent = ""; chip.style.display = "none"; return; }
+  const all = state.tasks.filter(taskMatchesSearch);
+  const inView = all.filter(taskVisibleInView).length;
+  info.textContent = all.length ? `Znaleziono: ${all.length} · w widocznych dniach: ${inView}` : "Nic nie znaleziono";
+  chip.textContent = `Szukasz: „${searchText}” ✕`;
+  chip.style.display = "inline-block";
+}
+function applySearch(text) {
+  searchText = String(text || "").replace(/\s+/g, " ").trim();
+  searchTokens = foldText(searchText).split(" ").filter(Boolean);
+  if (searchActive()) {
+    const matches = state.tasks.filter(taskMatchesSearch);
+    if (matches.length && !matches.some(taskVisibleInView)) {
+      const today = isoFromDate(new Date());
+      const dates = matches.map(t => t.date).sort();
+      const target = dates.find(d => d >= today) || dates[dates.length - 1];
+      offsetDays = dayDiff(today, target);   // render() keeps it inside the fetched window
+    }
+  }
+  if (selMode) exitSelection();
+  render();
+}
+function clearSearch() {
+  searchText = "";
+  searchTokens = [];
+  const input = document.getElementById("searchInput");
+  if (input) input.value = "";
+}
+function idleLimitMs() { return pointerMode ? POINTER_INACTIVITY_MS : INACTIVITY_MS; }
+// First mouse move or tap: show the button bar (it stays) and use the longer idle limit.
+function enablePointerMode() {
+  if (pointerMode) return;
+  pointerMode = true;
+  document.documentElement.classList.add("pointerMode");
+}
+function wireToolbar() {
+  const bar = document.getElementById("toolbar");
+  bar.addEventListener("mousedown", (e) => { if (!e.target.closest("input")) e.preventDefault(); });   // keep the remote / keyboard focus on the page, except in the search box
+  const input = document.getElementById("searchInput");
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); lastKeyAt = Date.now(); applySearch(input.value); input.blur(); }
+    else if (e.key === "Escape") { e.preventDefault(); clearSearch(); input.blur(); render(); }
+  });
+  input.addEventListener("input", () => { lastKeyAt = Date.now(); });
+  document.getElementById("filterChip").addEventListener("click", () => { clearSearch(); render(); });
+  bar.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    lastKeyAt = Date.now();
+    if (b.dataset.search === "ok") { applySearch(input.value); input.blur(); return; }
+    if (b.dataset.search === "clear") { clearSearch(); render(); return; }
+    if (selMode) exitSelection();
+    if (b.dataset.nav === "today") offsetDays = 0;
+    else if (b.dataset.nav) offsetDays += Number(b.dataset.nav);
+    else if (b.dataset.days) daysShown = Number(b.dataset.days);
+    render();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" || e.pointerType === "touch" || e.pointerType === "pen") { enablePointerMode(); lastKeyAt = Date.now(); }
+  }, true);
+}
 function resetView() {
   offsetDays = 0;
   daysShown = BASE_DAYS;
+  clearSearch();
   selMode = false;
   selKey = null;
   render();
@@ -888,9 +1017,11 @@ function stepDays(direction) {
   }
 }
 function updateChip() {
+  updateSearchInfo();
+  document.querySelectorAll("#toolbar button[data-days]").forEach(b => b.classList.toggle("active", Number(b.dataset.days) === daysShown));
   const chip = document.getElementById("viewChip");
   if (!viewIsCustom() && !selMode) { chip.style.display = "none"; return; }
-  const left = Math.max(0, INACTIVITY_MS - (Date.now() - lastKeyAt));
+  const left = Math.max(0, idleLimitMs() - (Date.now() - lastKeyAt));
   const sec = Math.ceil(left / 1000);
   chip.textContent = `${viewIsCustom() ? "Widok własny" : "Szczegóły"} · powrót za ${Math.floor(sec / 60)}:${pad2(sec % 60)}`;
   chip.style.display = "inline-block";
@@ -940,12 +1071,15 @@ document.addEventListener("keydown", (e) => {
 
 let cursorTimer = null;
 document.addEventListener("mousemove", () => {
+  enablePointerMode();
+  lastKeyAt = Date.now();
   document.documentElement.classList.add("mouseActive");
   clearTimeout(cursorTimer);
   cursorTimer = setTimeout(() => document.documentElement.classList.remove("mouseActive"), 4000);
 });
 
 window.addEventListener("DOMContentLoaded", async () => {
+  wireToolbar();
   render();
   try {
     await initAuth();
@@ -969,7 +1103,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   setInterval(refresh, RENDER_MS);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
   setInterval(() => {
-    if ((viewIsCustom() || selMode) && Date.now() - lastKeyAt > INACTIVITY_MS) resetView();
+    if ((viewIsCustom() || selMode) && Date.now() - lastKeyAt > idleLimitMs()) resetView();
     else updateChip();
   }, 1000);
   window.addEventListener("resize", render);

@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 2026-12-04 — planer v25: napis z widocznymi dniami
+- Napis pod tytułem pokazuje dni faktycznie widoczne na ekranie (zmienia się przy przewijaniu), a nie cały tydzień daty startowej.
+- Przyciski „Dni 1/3/7/14” zostają na tym samym pierwszym dniu i liczą prawdziwą szerokość kolumny maszyn.
+
 ## 2026-12-04 — kafelek AWARIA, przyciski „dzień” bez zatrzymania
 - Planer: czerwony przycisk **AWARIA** pod polem Notatka w oknie zadania; kafelek awarii jest tęczowy (maszyna, dzień, godziny Od/Do, opis w notatce). Zapisuje się w kolumnie koloru jako „awaria” — bez zmian w bazie.
 - Planer: przyciski „‹ dzień” / „dzień ›” nie zatrzymują się już na brzegu widoku (przesuwają dzień startowy).
@@ -16,7 +20,8 @@
 - Struktura bazy w `sql/` (bez danych firmy).
 
 ## Planer produkcji
-- **v24** — przycisk AWARIA (tęczowy kafelek), przyciski „dzień” bez zatrzymania na brzegu widoku.
+- **v25** — napis z faktycznie widocznymi dniami; „Dni 1/3/7/14” bez przeskoków.
+- v24 — przycisk AWARIA (tęczowy kafelek), przyciski „dzień” bez zatrzymania na brzegu widoku.
 - v20 — pole „Kontrahent” na zleceniu, trzy kolory + wolny wybór.
 - v19 — wygląd INTER-BOX UI (jak Awizacje); zrobione zlecenia przekreślone i wyszarzone.
 - v18 — nazwa „Planer produkcji”.

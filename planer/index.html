@@ -1838,7 +1838,8 @@ function currentDays() {
 
 function fitToDays(n) {
   const wrapper = document.getElementById("gridWrapper");
-  const labelWidth = 150;
+  const cornerEl = document.querySelector("#grid .cornerCell");
+  const labelWidth = cornerEl ? cornerEl.offsetWidth : 150;
   const available = Math.max(wrapper.clientWidth - labelWidth - 4, 100);
   const dayWidth = available / n;
   const workHours = Math.max(state.dayEndHour - state.dayStartHour, 1);
@@ -1873,6 +1874,38 @@ function buildHourRulerHTML(pxPerHour) {
 // date itself moves by the missing days and the scroll position is corrected, so the view still
 // moves by exactly one day and never "sticks".
 let panTarget = null, panAt = 0;
+// Header label: the days actually visible on screen (follows scrolling), not the whole week
+// of the start date.
+function updateVisibleRangeLabel() {
+  const bar = document.getElementById("currentWeekBar");
+  const wrapper = document.getElementById("gridWrapper");
+  if (!bar || !wrapper) return;
+  const dayWidth = (state.dayEndHour - state.dayStartHour) * state.pxPerHour;
+  const corner = document.querySelector("#grid .cornerCell");
+  const cornerW = corner ? corner.offsetWidth : 150;
+  const visibleW = Math.max(dayWidth, wrapper.clientWidth - cornerW);
+  const firstIdx = clamp(Math.floor((wrapper.scrollLeft + dayWidth * 0.2) / dayWidth), 0, DAYS_VISIBLE - 1);
+  const lastIdx = clamp(Math.floor((wrapper.scrollLeft + visibleW - dayWidth * 0.2) / dayWidth), firstIdx, DAYS_VISIBLE - 1);
+  const a = new Date(addDaysISO(state.startDate, firstIdx) + "T00:00:00");
+  const b = new Date(addDaysISO(state.startDate, lastIdx) + "T00:00:00");
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const dm = (d) => pad2(d.getDate()) + "." + pad2(d.getMonth() + 1);
+  const wa = isoWeekNumber(a), wb = isoWeekNumber(b);
+  const weeks = wa === wb ? `tydzień ${wa}` : `tygodnie ${wa}–${wb}`;
+  if (firstIdx === lastIdx) {
+    bar.textContent = `Wyświetlany dzień: ${dm(a)}.${a.getFullYear()} (${weeks})`;
+  } else {
+    const left = a.getFullYear() === b.getFullYear() ? dm(a) : `${dm(a)}.${a.getFullYear()}`;
+    bar.textContent = `Wyświetlane dni: ${left} – ${dm(b)}.${b.getFullYear()} (${weeks})`;
+  }
+}
+let visibleLabelQueued = false;
+function queueVisibleRangeLabel() {
+  if (visibleLabelQueued) return;
+  visibleLabelQueued = true;
+  setTimeout(() => { visibleLabelQueued = false; updateVisibleRangeLabel(); }, 30);
+}
+
 function panByDays(n) {
   const wrapper = document.getElementById("gridWrapper");
   const dayWidth = (state.dayEndHour - state.dayStartHour) * state.pxPerHour;
@@ -1890,6 +1923,7 @@ function panByDays(n) {
     wrapper.scrollLeft = clamp(target - k * dayWidth, 0, newMax);
     panTarget = wrapper.scrollLeft;
     panAt = now;
+    updateVisibleRangeLabel();
     return;
   }
   panTarget = target;
@@ -1899,12 +1933,20 @@ function panByDays(n) {
   // the view still ends up where it should
   setTimeout(() => {
     if (panTarget === target && Math.abs(wrapper.scrollLeft - target) > 2) wrapper.scrollLeft = target;
+    updateVisibleRangeLabel();
   }, 800);
 }
 
+let lastRenderDayWidth = 0;
 function render() {
   hideNoteTooltip();
-  document.getElementById("currentWeekBar").textContent = formatWeekBar(state.startDate);
+  // zoom change (Dni 1/3/7/14 or the slider): keep the same first visible day instead of the same pixel offset
+  const zoomWrap = document.getElementById("gridWrapper");
+  const newDayWidth = (state.dayEndHour - state.dayStartHour) * state.pxPerHour;
+  const zoomScale = (lastRenderDayWidth && newDayWidth !== lastRenderDayWidth) ? newDayWidth / lastRenderDayWidth : 0;
+  const zoomScroll = zoomWrap ? zoomWrap.scrollLeft : 0;
+  lastRenderDayWidth = newDayWidth;
+  setTimeout(() => { if (zoomScale && zoomWrap) zoomWrap.scrollLeft = zoomScroll * zoomScale; updateVisibleRangeLabel(); }, 0);
   document.documentElement.style.setProperty("--day-width", ((state.dayEndHour - state.dayStartHour) * state.pxPerHour) + "px");
   document.documentElement.style.setProperty("--px-per-hour", state.pxPerHour);
   document.getElementById("startDateInput").value = state.startDate;
@@ -3344,6 +3386,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     state.pxPerHour = parseInt(e.target.value, 10); persistLocal(); render();
   });
 
+  document.getElementById("gridWrapper").addEventListener("scroll", queueVisibleRangeLabel, { passive: true });
+  window.addEventListener("resize", queueVisibleRangeLabel);
   document.getElementById("btnPanPrevDay").addEventListener("click", () => panByDays(-1));
   document.getElementById("btnPanNextDay").addEventListener("click", () => panByDays(1));
   document.querySelectorAll(".daysPreset").forEach(btn => {

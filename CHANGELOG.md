@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 2026-12-04 — planer v26: widok tygodnia pon–nd
+- Planer pokazuje zawsze jeden tydzień (poniedziałek–niedziela); „‹ dzień / dzień ›” przesuwają w jego obrębie, a za niedzielą / przed poniedziałkiem przechodzą do tygodnia obok.
+- „Dziś” i pole daty otwierają tydzień wybranej daty; przycisk „Dni 14” usunięty; przesuwanie o dzień natychmiastowe (bez animacji).
+
 ## 2026-12-04 — planer v25: napis z widocznymi dniami
 - Napis pod tytułem pokazuje dni faktycznie widoczne na ekranie (zmienia się przy przewijaniu), a nie cały tydzień daty startowej.
 - Przyciski „Dni 1/3/7/14” zostają na tym samym pierwszym dniu i liczą prawdziwą szerokość kolumny maszyn.
@@ -20,7 +24,8 @@
 - Struktura bazy w `sql/` (bez danych firmy).
 
 ## Planer produkcji
-- **v25** — napis z faktycznie widocznymi dniami; „Dni 1/3/7/14” bez przeskoków.
+- **v26** — widok tygodnia pon–nd, „dzień” w obrębie tygodnia, bez „Dni 14”.
+- v25 — napis z faktycznie widocznymi dniami; „Dni 1/3/7/14” bez przeskoków.
 - v24 — przycisk AWARIA (tęczowy kafelek), przyciski „dzień” bez zatrzymania na brzegu widoku.
 - v20 — pole „Kontrahent” na zleceniu, trzy kolory + wolny wybór.
 - v19 — wygląd INTER-BOX UI (jak Awizacje); zrobione zlecenia przekreślone i wyszarzone.

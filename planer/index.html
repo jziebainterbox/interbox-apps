@@ -795,8 +795,8 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
   </div>
   <div class="pl-narzedzia" style="margin-top:14px">
     <span class="pl-grupa"><button id="btnPrevWeek" title="Cofnij widok o 7 dni">← tydzień</button><button id="btnPanPrevDay" title="Dzień w lewo">‹ dzień</button><button id="btnToday" title="Od dzisiaj">Dziś</button><button id="btnPanNextDay" title="Dzień w prawo">dzień ›</button><button id="btnNextWeek" title="Przesuń widok o 7 dni">tydzień →</button></span>
-    <input type="date" id="startDateInput" title="Data początkowa widoku">
-    <span class="pl-grupa daysVisibleGroup"><span class="pl-et">Dni</span><button class="daysPreset" data-days="1">1</button><button class="daysPreset" data-days="3">3</button><button class="daysPreset" data-days="7">7</button><button class="daysPreset" data-days="14">14</button></span>
+    <input type="date" id="startDateInput" title="Wybierz dzień — planer pokaże jego tydzień (pon–nd)">
+    <span class="pl-grupa daysVisibleGroup"><span class="pl-et">Dni</span><button class="daysPreset" data-days="1">1</button><button class="daysPreset" data-days="3">3</button><button class="daysPreset" data-days="7">7</button></span>
     <span class="pl-grupa"><button id="btnUndo" title="Cofnij ostatnią zmianę (Ctrl+Z)">↩ Cofnij</button><button id="btnSave" title="Zapisz teraz (zmiany zapisują się same)">Zapisz</button></span>
     <span class="backupMenu">
       <button id="btnBackup" title="Kopia zapasowa planu w pliku JSON">⋯ Kopia</button>
@@ -1036,7 +1036,7 @@ const DEFAULT_COLOR = "#84cc16";
 const AWARIA_COLOR = "awaria";
 const AWARIA_LABEL = "AWARIA";
 function isAwaria(t) { return !!t && t.color === AWARIA_COLOR; }
-const DAYS_VISIBLE = 14;
+const DAYS_VISIBLE = 7;   // the grid always shows one week, Monday to Sunday
 const MIN_DURATION = 0.25; // 15 min
 const MIN_CREATE_PX = 8;
 
@@ -1869,35 +1869,61 @@ function buildHourRulerHTML(pxPerHour) {
   return html;
 }
 
-// "‹ dzień" / "dzień ›": scroll by one day. The grid only holds DAYS_VISIBLE days starting at
-// state.startDate, so at the left or right edge there is nothing left to scroll: then the start
-// date itself moves by the missing days and the scroll position is corrected, so the view still
-// moves by exactly one day and never "sticks".
-let panTarget = null, panAt = 0;
-// Header label: the days actually visible on screen (follows scrolling), not the whole week
-// of the start date.
-function updateVisibleRangeLabel() {
-  const bar = document.getElementById("currentWeekBar");
+// ---------- One week on screen (Monday-Sunday) ----------
+// state.startDate is always the Monday of the displayed week. "‹ dzień" / "dzień ›" scroll inside
+// that week; one step past Monday or Sunday moves to the neighbouring week. "tydzień" buttons
+// move a whole week and keep the same weekday on screen.
+function mondayOf(iso) {
+  const d = new Date(iso + "T00:00:00");
+  const dow = d.getDay();   // 0 = Sunday
+  d.setDate(d.getDate() + (dow === 0 ? -6 : 1 - dow));
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function gridDayWidth() { return (state.dayEndHour - state.dayStartHour) * state.pxPerHour; }
+function maxGridScroll(wrapper) { return Math.max(0, wrapper.scrollWidth - wrapper.clientWidth); }
+// Shows the week of dayIso, scrolled so that dayIso is the first day on screen (as far as possible).
+function goToWeekOf(dayIso) {
+  state.startDate = mondayOf(dayIso);
+  persistLocal();
+  render();
   const wrapper = document.getElementById("gridWrapper");
-  if (!bar || !wrapper) return;
-  const dayWidth = (state.dayEndHour - state.dayStartHour) * state.pxPerHour;
+  const idx = Math.round((new Date(dayIso + "T00:00:00") - new Date(state.startDate + "T00:00:00")) / 86400000);
+  wrapper.scrollLeft = clamp(idx * gridDayWidth(), 0, maxGridScroll(wrapper));
+  panTarget = null;
+  updateVisibleRangeLabel();
+}
+
+let panTarget = null, panAt = 0;
+// Header: the displayed week, plus the days on screen when not the whole week fits.
+// A day counts as on screen when at least 20% of it is visible.
+function visibleDayRange() {
+  const wrapper = document.getElementById("gridWrapper");
+  const dayWidth = gridDayWidth();
   const corner = document.querySelector("#grid .cornerCell");
   const cornerW = corner ? corner.offsetWidth : 150;
   const visibleW = Math.max(dayWidth, wrapper.clientWidth - cornerW);
   const firstIdx = clamp(Math.floor((wrapper.scrollLeft + dayWidth * 0.2) / dayWidth), 0, DAYS_VISIBLE - 1);
   const lastIdx = clamp(Math.floor((wrapper.scrollLeft + visibleW - dayWidth * 0.2) / dayWidth), firstIdx, DAYS_VISIBLE - 1);
-  const a = new Date(addDaysISO(state.startDate, firstIdx) + "T00:00:00");
-  const b = new Date(addDaysISO(state.startDate, lastIdx) + "T00:00:00");
+  return { firstIdx, lastIdx };
+}
+function updateVisibleRangeLabel() {
+  const bar = document.getElementById("currentWeekBar");
+  const wrapper = document.getElementById("gridWrapper");
+  if (!bar || !wrapper) return;
+  const { firstIdx, lastIdx } = visibleDayRange();
   const pad2 = (n) => String(n).padStart(2, "0");
   const dm = (d) => pad2(d.getDate()) + "." + pad2(d.getMonth() + 1);
-  const wa = isoWeekNumber(a), wb = isoWeekNumber(b);
-  const weeks = wa === wb ? `tydzień ${wa}` : `tygodnie ${wa}–${wb}`;
-  if (firstIdx === lastIdx) {
-    bar.textContent = `Wyświetlany dzień: ${dm(a)}.${a.getFullYear()} (${weeks})`;
-  } else {
-    const left = a.getFullYear() === b.getFullYear() ? dm(a) : `${dm(a)}.${a.getFullYear()}`;
-    bar.textContent = `Wyświetlane dni: ${left} – ${dm(b)}.${b.getFullYear()} (${weeks})`;
+  const mon = new Date(state.startDate + "T00:00:00");
+  const sun = new Date(addDaysISO(state.startDate, 6) + "T00:00:00");
+  let text = `Wyświetlany tydzień: ${dm(mon)} – ${dm(sun)}.${sun.getFullYear()} (tydzień ${isoWeekNumber(mon)})`;
+  if (!(firstIdx === 0 && lastIdx === DAYS_VISIBLE - 1)) {
+    const a = new Date(addDaysISO(state.startDate, firstIdx) + "T00:00:00");
+    const b = new Date(addDaysISO(state.startDate, lastIdx) + "T00:00:00");
+    text += firstIdx === lastIdx ? ` · na ekranie: ${dm(a)}` : ` · na ekranie: ${dm(a)} – ${dm(b)}`;
   }
+  bar.textContent = text;
+  const input = document.getElementById("startDateInput");
+  if (input && document.activeElement !== input) input.value = addDaysISO(state.startDate, firstIdx);
 }
 let visibleLabelQueued = false;
 function queueVisibleRangeLabel() {
@@ -1908,38 +1934,36 @@ function queueVisibleRangeLabel() {
 
 function panByDays(n) {
   const wrapper = document.getElementById("gridWrapper");
-  const dayWidth = (state.dayEndHour - state.dayStartHour) * state.pxPerHour;
+  const dayWidth = gridDayWidth();
   const now = Date.now();
-  // quick repeated clicks build on where the previous smooth scroll is heading
-  const base = (panTarget !== null && now - panAt < 600) ? panTarget : wrapper.scrollLeft;
-  let target = base + dayWidth * n;
-  const max = Math.max(0, wrapper.scrollWidth - wrapper.clientWidth);
-  if (target < 0 || target > max) {
-    const k = target < 0 ? -Math.ceil(-target / dayWidth - 0.02) : Math.ceil((target - max) / dayWidth - 0.02);   // 0.02: ignore fractional-pixel scroll positions
-    state.startDate = addDaysISO(state.startDate, k);
+  const target = wrapper.scrollLeft + dayWidth * n;
+  const max = maxGridScroll(wrapper);
+  // decide by the days on screen: Monday already visible (going back) or Sunday already visible
+  // (going forward) means the next step is in the neighbouring week
+  const { firstIdx, lastIdx } = visibleDayRange();
+  if ((n < 0 && firstIdx <= 0) || (n > 0 && lastIdx >= DAYS_VISIBLE - 1)) {
+    // past Monday / Sunday: neighbouring week, showing its Sunday (going back) or its Monday (going forward)
+    state.startDate = addDaysISO(state.startDate, n < 0 ? -7 : 7);
     persistLocal();
     render();
-    const newMax = Math.max(0, wrapper.scrollWidth - wrapper.clientWidth);
-    wrapper.scrollLeft = clamp(target - k * dayWidth, 0, newMax);
+    wrapper.scrollLeft = n < 0 ? maxGridScroll(wrapper) : 0;
     panTarget = wrapper.scrollLeft;
     panAt = now;
     updateVisibleRangeLabel();
     return;
   }
-  panTarget = target;
+  // instant jump (no smooth animation): every click moves exactly one day, also when clicking fast
+  const t = clamp(target, 0, max);
+  wrapper.scrollLeft = t;
+  panTarget = wrapper.scrollLeft;
   panAt = now;
-  wrapper.scrollTo({ left: target, behavior: "smooth" });
-  // some browsers drop a smooth scroll now and then (e.g. when the page is not focused): make sure
-  // the view still ends up where it should
-  setTimeout(() => {
-    if (panTarget === target && Math.abs(wrapper.scrollLeft - target) > 2) wrapper.scrollLeft = target;
-    updateVisibleRangeLabel();
-  }, 800);
+  updateVisibleRangeLabel();
 }
 
 let lastRenderDayWidth = 0;
 function render() {
   hideNoteTooltip();
+  if (state.startDate !== mondayOf(state.startDate)) state.startDate = mondayOf(state.startDate);
   // zoom change (Dni 1/3/7/14 or the slider): keep the same first visible day instead of the same pixel offset
   const zoomWrap = document.getElementById("gridWrapper");
   const newDayWidth = (state.dayEndHour - state.dayStartHour) * state.pxPerHour;
@@ -3238,9 +3262,9 @@ function updateMachinesPanel() {
 // ---------- Wiring UI ----------
 window.addEventListener("DOMContentLoaded", async () => {
   await bootDb();
-  // Always open on today, whatever date the file/last session was left on.
-  state.startDate = todayISO();
+  // Always open on today's week, scrolled to today, whatever the last session was left on.
   render();
+  goToWeekOf(todayISO());
 
   document.getElementById("btnPrevWeek").addEventListener("click", () => {
     state.startDate = addDaysISO(state.startDate, -7); persistLocal(); render();
@@ -3249,10 +3273,10 @@ window.addEventListener("DOMContentLoaded", async () => {
     state.startDate = addDaysISO(state.startDate, 7); persistLocal(); render();
   });
   document.getElementById("btnToday").addEventListener("click", () => {
-    state.startDate = todayISO(); persistLocal(); render();
+    goToWeekOf(todayISO());
   });
   document.getElementById("startDateInput").addEventListener("change", (e) => {
-    if (e.target.value) { state.startDate = e.target.value; persistLocal(); render(); }
+    if (e.target.value) goToWeekOf(e.target.value);
   });
 
   document.getElementById("btnUndo").addEventListener("click", undo);

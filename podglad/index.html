@@ -161,6 +161,10 @@ html.mouseActive, html.mouseActive body { cursor: default; }
   z-index: 2;
 }
 .task.tiny { padding: 0; }
+/* AWARIA: the planner stores it as colour "awaria"; drawn here as a rainbow tile */
+.task.awaria { background: linear-gradient(100deg,#ef4444 0%,#f97316 16%,#eab308 32%,#22c55e 48%,#06b6d4 64%,#3b82f6 80%,#a855f7 92%,#ec4899 100%); background-origin: border-box; }
+.task.awaria .l1, .task.awaria .l2, .task.awaria .l3 { text-shadow: 0 0 3px #000, 0 1px 2px #000; opacity: 1; }
+.task.awaria .l1 { font-weight: 800; letter-spacing: .04em; }
 .task.waski { justify-content: flex-start; padding: 0.8vh 3px 0.4vh; }
 .task.waski .l1 { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .task.waski .l3 { white-space: normal; overflow-wrap: normal; font-size: 0.85em; text-overflow: clip; }
@@ -755,7 +759,8 @@ function buildTask(frag, overlap, dayPx) {
     (part === "first" ? " fragFirst" : part === "second" ? " fragSecond" : "") + (widthPx < 40 ? " tiny" : widthPx < 140 ? " waski" : "");
   el.style.left = (frag.dispStart / 24 * 100) + "%";
   el.style.width = ((frag.dispEnd - frag.dispStart) / 24 * 100) + "%";
-  el.style.background = task.color || "#3b82f6";
+  if (task.color === "awaria") el.classList.add("awaria");
+  else el.style.background = task.color || "#3b82f6";
   el.dataset.key = frag.id + "|" + part;
   el._task = task;
 

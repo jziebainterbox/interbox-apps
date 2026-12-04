@@ -228,6 +228,17 @@ input[type="date"], input[type="time"], input[type="text"], input[type="number"]
   z-index: 2;
 }
 .task:hover, .task.selected { z-index: 30; }
+/* AWARIA: rainbow tile (stored as colour "awaria"; no database change needed) */
+.task.awaria { background: linear-gradient(100deg,#ef4444 0%,#f97316 16%,#eab308 32%,#22c55e 48%,#06b6d4 64%,#3b82f6 80%,#a855f7 92%,#ec4899 100%); background-origin: border-box; color: #fff; }
+.task.awaria .taskLabel .taskName { font-weight: 800; letter-spacing: .04em; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.task.awaria .taskLabel .taskDuration { text-shadow: 0 0 3px #000, 0 1px 2px #000; opacity: 1; }
+#btnAwaria { display: inline-block; margin: 0 0 12px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 800; letter-spacing: .06em; color: #fff; background: #dc2626; border: 2px solid #dc2626; border-radius: 2px; cursor: pointer; }
+#btnAwaria:hover { background: #b91c1c; border-color: #b91c1c; }
+#btnAwaria.on { background: #7f1d1d; border-color: #7f1d1d; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #dc2626; }
+#awariaHint { display: none; margin: 0 0 12px; padding: 8px 10px; font-size: 13px; background: #fef2f2; border-left: 3px solid #dc2626; color: #7f1d1d; }
+.editModal.awariaMode #awariaHint { display: block; }
+.editModal.awariaMode .hideInAwaria { display: none !important; }
+.editModal.awariaMode #modalTitle { color: #dc2626; }
 .task.fragFirst { border-right: 3px dashed rgba(255,255,255,0.85); cursor: pointer; }
 .task.fragSecond { border-left: 3px dashed rgba(255,255,255,0.85); cursor: pointer; }
 .task.overlap { outline: 2px solid #ef4444; }
@@ -899,20 +910,21 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
 <div id="editModalOverlay" class="modalOverlay hidden">
   <div class="modal editModal">
     <h3 id="modalTitle">Zadanie</h3>
+    <div id="awariaHint">Kafelek AWARIA: wybierz maszynę, dzień oraz godziny Od / Do. W notatce możesz opisać, co się stało. Kafelek będzie tęczowy w planerze i w podglądzie. Żeby wrócić do zwykłego zadania, kliknij „AWARIA ✓” pod notatką.</div>
     <label>Nazwa
       <input type="text" id="fLabel">
     </label>
-    <label>Kontrahent
+    <label class="hideInAwaria">Kontrahent
       <input type="text" id="fContractor" list="contractorList" autocomplete="off" placeholder="wpisz nazwę — program podpowie wcześniej użytych">
       <datalist id="contractorList"></datalist>
     </label>
-    <label>Numer zlecenia
+    <label class="hideInAwaria">Numer zlecenia
       <input type="text" id="fOrderNumber">
     </label>
-    <label>Typ surowca
+    <label class="hideInAwaria">Typ surowca
       <input type="text" id="fMaterialType">
     </label>
-    <label>Ilość surowca
+    <label class="hideInAwaria">Ilość surowca
       <input type="text" id="fMaterialQty">
     </label>
     <label>Maszyna
@@ -921,7 +933,7 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
     <label>Data
       <input type="date" id="fDate">
     </label>
-    <div class="calcSection" id="calcSection">
+    <div class="calcSection hideInAwaria" id="calcSection">
       <span class="shiftTimeLabel">Szacowanie czasu: realna prędkość + 60 min nastawu (ustawia godzinę „Do”)</span>
       <label>Produkt (wpisz fragment nazwy albo wybierz z listy)
         <input type="text" id="fCalcProduct" list="calcProductList" autocomplete="off" placeholder="np. 381X286X237">
@@ -957,7 +969,7 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
     <div class="durationRow">
       <span id="durationDisplay">Czas trwania: —</span>
     </div>
-    <label>Ilość szt.
+    <label class="hideInAwaria">Ilość szt.
       <input type="number" id="fQty" min="0" step="1">
     </label>
     <div class="shiftTimeSection">
@@ -983,12 +995,13 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
       </div>
       <span class="shiftAllHint" id="shiftAllHint"></span>
     </div>
-    <label>Kolor</label>
-    <div id="colorSwatches" class="swatches"></div>
-    <input type="color" id="fColor" class="colorFree">
+    <label class="hideInAwaria">Kolor</label>
+    <div id="colorSwatches" class="swatches hideInAwaria"></div>
+    <input type="color" id="fColor" class="colorFree hideInAwaria">
     <label>Notatka
       <textarea id="fNote" rows="2" placeholder="opcjonalnie"></textarea>
     </label>
+    <button type="button" id="btnAwaria" title="Wstaw kafelek AWARIA (tęczowy) na wybraną maszynę i godziny">AWARIA</button>
     <label class="checkboxLabel">
       <input type="checkbox" id="fDone">
       Zrobione
@@ -1019,6 +1032,10 @@ const COLORS = [
 // The three shades the planners already use. New tasks start green. Any other colour comes
 // from the free colour picker; tasks that already have some other colour keep it.
 const DEFAULT_COLOR = "#84cc16";
+// AWARIA is stored in the normal colour column as this keyword; it is drawn as a rainbow.
+const AWARIA_COLOR = "awaria";
+const AWARIA_LABEL = "AWARIA";
+function isAwaria(t) { return !!t && t.color === AWARIA_COLOR; }
 const DAYS_VISIBLE = 14;
 const MIN_DURATION = 0.25; // 15 min
 const MIN_CREATE_PX = 8;
@@ -1851,10 +1868,38 @@ function buildHourRulerHTML(pxPerHour) {
   return html;
 }
 
+// "‹ dzień" / "dzień ›": scroll by one day. The grid only holds DAYS_VISIBLE days starting at
+// state.startDate, so at the left or right edge there is nothing left to scroll: then the start
+// date itself moves by the missing days and the scroll position is corrected, so the view still
+// moves by exactly one day and never "sticks".
+let panTarget = null, panAt = 0;
 function panByDays(n) {
   const wrapper = document.getElementById("gridWrapper");
   const dayWidth = (state.dayEndHour - state.dayStartHour) * state.pxPerHour;
-  wrapper.scrollBy({ left: dayWidth * n, behavior: "smooth" });
+  const now = Date.now();
+  // quick repeated clicks build on where the previous smooth scroll is heading
+  const base = (panTarget !== null && now - panAt < 600) ? panTarget : wrapper.scrollLeft;
+  let target = base + dayWidth * n;
+  const max = Math.max(0, wrapper.scrollWidth - wrapper.clientWidth);
+  if (target < 0 || target > max) {
+    const k = target < 0 ? -Math.ceil(-target / dayWidth - 0.02) : Math.ceil((target - max) / dayWidth - 0.02);   // 0.02: ignore fractional-pixel scroll positions
+    state.startDate = addDaysISO(state.startDate, k);
+    persistLocal();
+    render();
+    const newMax = Math.max(0, wrapper.scrollWidth - wrapper.clientWidth);
+    wrapper.scrollLeft = clamp(target - k * dayWidth, 0, newMax);
+    panTarget = wrapper.scrollLeft;
+    panAt = now;
+    return;
+  }
+  panTarget = target;
+  panAt = now;
+  wrapper.scrollTo({ left: target, behavior: "smooth" });
+  // some browsers drop a smooth scroll now and then (e.g. when the page is not focused): make sure
+  // the view still ends up where it should
+  setTimeout(() => {
+    if (panTarget === target && Math.abs(wrapper.scrollLeft - target) > 2) wrapper.scrollLeft = target;
+  }, 800);
 }
 
 function render() {
@@ -1948,7 +1993,8 @@ function renderTask(cell, task, overlap, dayWidth, frag) {
   const width = (frag.dispEnd - frag.dispStart) * state.pxPerHour;
   el.style.left = clamp(left, 0, dayWidth) + "px";
   el.style.width = Math.max(width, 4) + "px";
-  el.style.background = task.color || DEFAULT_COLOR;
+  if (isAwaria(task)) el.classList.add("awaria");
+  else el.style.background = task.color || DEFAULT_COLOR;
   el.dataset.taskId = task.id;
 
   const labelSpan = document.createElement("span");
@@ -2290,7 +2336,8 @@ function attachTaskCopyDragHandler(el, task) {
     ghost.style.position = "fixed";
     ghost.style.width = Math.max(state.pxPerHour * durationHours, 4) + "px";
     ghost.style.height = "28px";
-    ghost.style.background = task.color || DEFAULT_COLOR;
+    if (isAwaria(task)) ghost.classList.add("awaria");
+    else ghost.style.background = task.color || DEFAULT_COLOR;
     ghost.style.pointerEvents = "none";
     ghost.style.zIndex = "999";
     ghost.style.opacity = "0.85";
@@ -2954,8 +3001,32 @@ function fillContractorList() {
   }
 }
 
+let awariaMode = false;
+// AWARIA mode: only machine, day, From/To and note matter; the task is saved as a rainbow tile.
+function setAwariaMode(on) {
+  const wasOn = awariaMode;
+  awariaMode = !!on;
+  const modal = document.querySelector("#editModalOverlay .editModal");
+  modal.classList.toggle("awariaMode", awariaMode);
+  const btn = document.getElementById("btnAwaria");
+  btn.classList.toggle("on", awariaMode);
+  btn.textContent = awariaMode ? "AWARIA ✓" : "AWARIA";
+  btn.title = awariaMode ? "Kliknij, żeby wrócić do zwykłego zadania" : "Wstaw kafelek AWARIA (tęczowy) na wybraną maszynę i godziny";
+  const label = document.getElementById("fLabel");
+  if (awariaMode && !wasOn) {
+    if (!label.value.trim()) label.value = AWARIA_LABEL;
+  } else if (!awariaMode && wasOn) {
+    if (label.value.trim() === AWARIA_LABEL) label.value = "";
+    document.getElementById("fColor").value = DEFAULT_COLOR;
+    buildColorSwatches(DEFAULT_COLOR);
+  }
+  const isNew = editingTask && editingTask._isNew;
+  document.getElementById("modalTitle").textContent = awariaMode ? (isNew ? "Nowa awaria" : "Edytuj awarię") : (isNew ? "Nowe zadanie" : "Edytuj zadanie");
+}
+
 function openEditModal(task, isNew) {
   editingTask = { ...task, _isNew: isNew };
+  awariaMode = false;
   shiftAllMinutes = 0;
   updateShiftAllHint();
   document.getElementById("shiftAllSection").classList.toggle("hidden", isNew);
@@ -2979,12 +3050,14 @@ function openEditModal(task, isNew) {
   document.getElementById("fCalcSheets").value = task.calcSheets ? task.calcSheets : "";
   updateTimeEstimate(false);
   document.getElementById("fQty").value = (task.qty !== undefined && task.qty !== null) ? task.qty : "";
-  document.getElementById("fColor").value = task.color || DEFAULT_COLOR;
-  buildColorSwatches(task.color || DEFAULT_COLOR);
+  const awTask = isAwaria(task);
+  document.getElementById("fColor").value = awTask ? DEFAULT_COLOR : (task.color || DEFAULT_COLOR);
+  buildColorSwatches(awTask ? DEFAULT_COLOR : (task.color || DEFAULT_COLOR));
   document.getElementById("fNote").value = task.note || "";
   document.getElementById("fDone").checked = !!task.done;
   document.getElementById("btnDeleteTask").classList.toggle("hidden", isNew);
   document.getElementById("btnCopyTask").classList.toggle("hidden", isNew);
+  setAwariaMode(awTask);
   document.getElementById("editModalOverlay").classList.remove("hidden");
 }
 function closeEditModal() {
@@ -2999,23 +3072,24 @@ function saveTaskFromModal() {
     alert("Nieprawidłowy format godziny. Wpisz czas jako gg:mm, np. 07:45.");
     return;
   }
-  const label = document.getElementById("fLabel").value.trim();
-  const contractor = canonicalContractor(document.getElementById("fContractor").value, editingTask._isNew ? null : editingTask.id);
-  const orderNumber = document.getElementById("fOrderNumber").value.trim();
-  const materialType = document.getElementById("fMaterialType").value.trim();
-  const materialQty = document.getElementById("fMaterialQty").value.trim();
+  const aw = awariaMode;
+  const label = aw ? (document.getElementById("fLabel").value.trim() || AWARIA_LABEL) : document.getElementById("fLabel").value.trim();
+  const contractor = aw ? "" : canonicalContractor(document.getElementById("fContractor").value, editingTask._isNew ? null : editingTask.id);
+  const orderNumber = aw ? "" : document.getElementById("fOrderNumber").value.trim();
+  const materialType = aw ? "" : document.getElementById("fMaterialType").value.trim();
+  const materialQty = aw ? "" : document.getElementById("fMaterialQty").value.trim();
   const machine = document.getElementById("fMachine").value;
   const date = document.getElementById("fDate").value;
   const start = clamp(startParsed, 0, 24);
   const { end, endNextDay } = finalizeEnd(start, clamp(endParsed, 0, 24));
   const qtyRaw = document.getElementById("fQty").value.trim();
-  const qty = qtyRaw === "" ? null : Math.max(0, parseInt(qtyRaw, 10) || 0);
-  const color = document.getElementById("fColor").value;
+  const qty = (aw || qtyRaw === "") ? null : Math.max(0, parseInt(qtyRaw, 10) || 0);
+  const color = aw ? AWARIA_COLOR : document.getElementById("fColor").value;
   const note = document.getElementById("fNote").value;
   const done = document.getElementById("fDone").checked;
-  const calcProduct = document.getElementById("fCalcProduct").value.trim();
+  const calcProduct = aw ? "" : document.getElementById("fCalcProduct").value.trim();
   const calcSheetsRaw = parseInt(document.getElementById("fCalcSheets").value, 10);
-  const calcSheets = calcSheetsRaw > 0 ? calcSheetsRaw : null;
+  const calcSheets = (!aw && calcSheetsRaw > 0) ? calcSheetsRaw : null;
 
   const excludeId = editingTask._isNew ? null : editingTask.id;
   const newAbsStart = taskAbsStart({ date, start });
@@ -3291,6 +3365,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("btnCancelTask").addEventListener("click", closeEditModal);
   document.getElementById("btnSaveTask").addEventListener("click", saveTaskFromModal);
+  document.getElementById("btnAwaria").addEventListener("click", () => setAwariaMode(!awariaMode));
   document.getElementById("btnDeleteTask").addEventListener("click", deleteEditingTask);
   document.getElementById("btnCopyTask").addEventListener("click", copyEditingTask);
 

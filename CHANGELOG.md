@@ -1,5 +1,10 @@
 # Historia zmian
 
+## 2026-12-04 — kafelek AWARIA, przyciski „dzień” bez zatrzymania
+- Planer: czerwony przycisk **AWARIA** pod polem Notatka w oknie zadania; kafelek awarii jest tęczowy (maszyna, dzień, godziny Od/Do, opis w notatce). Zapisuje się w kolumnie koloru jako „awaria” — bez zmian w bazie.
+- Planer: przyciski „‹ dzień” / „dzień ›” nie zatrzymują się już na brzegu widoku (przesuwają dzień startowy).
+- Podgląd: tęczowy kafelek AWARIA (planer i podgląd wgrywać razem).
+
 ## 2026-12-03 — kontrahent, trzy kolory, przyciski i wyszukiwanie w podglądzie
 - Planer: pole **Kontrahent** na zleceniu (podpowiedzi z już użytych nazw), kontrahent w dymku; paleta kolorów zawężona do czerwonego, zielonego i pomarańczowego + wolny wybór.
 - Podgląd: kontrahent w karcie szczegółów, przyciski dzień/tydzień i widok 1/2/3/5/7 dni (pod mysz i dotyk, pilot bez zmian), wyszukiwanie po nazwie i kontrahencie.
@@ -11,7 +16,8 @@
 - Struktura bazy w `sql/` (bez danych firmy).
 
 ## Planer produkcji
-- **v20** — pole „Kontrahent” na zleceniu, trzy kolory + wolny wybór.
+- **v24** — przycisk AWARIA (tęczowy kafelek), przyciski „dzień” bez zatrzymania na brzegu widoku.
+- v20 — pole „Kontrahent” na zleceniu, trzy kolory + wolny wybór.
 - v19 — wygląd INTER-BOX UI (jak Awizacje); zrobione zlecenia przekreślone i wyszarzone.
 - v18 — nazwa „Planer produkcji”.
 - v17 — logowanie w stylu Awizacji, bez mignięcia po F5.
@@ -20,7 +26,8 @@
 - v14 — plan w bazie Supabase, logowanie, praca na żywo kilku planistów.
 
 ## Plan produkcji (podgląd TV / sprzedaż)
-- **v7** — wyszukiwanie po nazwie i kontrahencie (reszta zleceń znika).
+- **v8** — tęczowy kafelek AWARIA.
+- v7 — wyszukiwanie po nazwie i kontrahencie (reszta zleceń znika).
 - v6 — przyciski dzień/tydzień i widok 1/2/3/5/7 dni pod mysz i dotyk.
 - v5 — kontrahent w karcie szczegółów.
 - v4.2 — pola logowania tej samej wielkości co w pozostałych aplikacjach.

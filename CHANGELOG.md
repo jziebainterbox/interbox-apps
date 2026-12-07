@@ -1,5 +1,8 @@
 # Historia zmian
 
+## 2026-12-07 — podgląd v9: pełny ekran
+- Przycisk „Pełny ekran” na pasku (pod mysz i dotyk) i klawisz F (włącz / wyłącz).
+
 ## 2026-12-04 — planer v26: widok tygodnia pon–nd
 - Planer pokazuje zawsze jeden tydzień (poniedziałek–niedziela); „‹ dzień / dzień ›” przesuwają w jego obrębie, a za niedzielą / przed poniedziałkiem przechodzą do tygodnia obok.
 - „Dziś” i pole daty otwierają tydzień wybranej daty; przycisk „Dni 14” usunięty; przesuwanie o dzień natychmiastowe (bez animacji).
@@ -36,7 +39,8 @@
 - v14 — plan w bazie Supabase, logowanie, praca na żywo kilku planistów.
 
 ## Plan produkcji (podgląd TV / sprzedaż)
-- **v8** — tęczowy kafelek AWARIA.
+- **v9** — przycisk „Pełny ekran” i klawisz F.
+- v8 — tęczowy kafelek AWARIA.
 - v7 — wyszukiwanie po nazwie i kontrahencie (reszta zleceń znika).
 - v6 — przyciski dzień/tydzień i widok 1/2/3/5/7 dni pod mysz i dotyk.
 - v5 — kontrahent w karcie szczegółów.

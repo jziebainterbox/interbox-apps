@@ -317,6 +317,8 @@ html.pointerMode, html.pointerMode body { cursor: default; }
     <button type="button" tabindex="-1" data-search="ok" class="tbOk">OK</button>
     <button type="button" tabindex="-1" data-search="clear" title="Wyczyść wyszukiwanie">✕</button>
     <span id="searchInfo"></span>
+    <span class="tbSep"></span>
+    <button type="button" tabindex="-1" id="btnFullscreen" data-fs="1" title="Pełny ekran (klawisz F)">⛶ Pełny ekran</button>
   </div>
   <div id="grid"></div>
 </div>
@@ -992,6 +994,7 @@ function wireToolbar() {
     const b = e.target.closest("button");
     if (!b) return;
     lastKeyAt = Date.now();
+    if (b.dataset.fs) { toggleFullscreen(); return; }
     if (b.dataset.search === "ok") { applySearch(input.value); input.blur(); return; }
     if (b.dataset.search === "clear") { clearSearch(); render(); return; }
     if (selMode) exitSelection();
@@ -1044,12 +1047,45 @@ function showHint(msg) {
   hintTimer = setTimeout(() => el.classList.remove("show"), HINT_MS);
 }
 
+// ---------- Full screen (toolbar button + key F) ----------
+function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function fullscreenSupported() {
+  const el = document.documentElement;
+  return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+}
+function enterFullscreen() {
+  if (isFullscreen()) return;
+  const el = document.documentElement;
+  try {
+    const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : (el.webkitRequestFullscreen && el.webkitRequestFullscreen());
+    if (p && p.catch) p.catch(() => showHint("Ta przeglądarka nie pozwoliła włączyć pełnego ekranu"));
+  } catch (e) { showHint("Ta przeglądarka nie pozwoliła włączyć pełnego ekranu"); }
+}
+function exitFullscreen() {
+  if (!isFullscreen()) return;
+  try {
+    const p = document.exitFullscreen ? document.exitFullscreen() : (document.webkitExitFullscreen && document.webkitExitFullscreen());
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* ignore */ }
+}
+function toggleFullscreen() { if (isFullscreen()) exitFullscreen(); else enterFullscreen(); }
+function updateFullscreenButton() {
+  const b = document.getElementById("btnFullscreen");
+  if (!b) return;
+  if (!fullscreenSupported()) { b.style.display = "none"; return; }
+  b.textContent = isFullscreen() ? "✕ Zamknij pełny ekran" : "⛶ Pełny ekran";
+  b.classList.toggle("active", isFullscreen());
+}
+document.addEventListener("fullscreenchange", updateFullscreenButton);
+document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+
 const BACK_KEYS = ["Escape", "Backspace", "GoBack", "BrowserBack", "Home", "0"];
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   const login = document.getElementById("loginOverlay");
   if (!login.classList.contains("hidden") || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
   const k = e.key;
+  if (k === "f" || k === "F") { e.preventDefault(); lastKeyAt = Date.now(); toggleFullscreen(); return; }
   let handled = true;
   let hintMsg;
   lastKeyAt = Date.now();
@@ -1085,6 +1121,7 @@ document.addEventListener("mousemove", () => {
 
 window.addEventListener("DOMContentLoaded", async () => {
   wireToolbar();
+  updateFullscreenButton();
   render();
   try {
     await initAuth();

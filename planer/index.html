@@ -237,6 +237,9 @@ input[type="date"], input[type="time"], input[type="text"], input[type="number"]
 #btnAwaria.on { background: #7f1d1d; border-color: #7f1d1d; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #dc2626; }
 #awariaHint { display: none; margin: 0 0 12px; padding: 8px 10px; font-size: 13px; background: #fef2f2; border-left: 3px solid #dc2626; color: #7f1d1d; }
 .editModal.awariaMode #awariaHint { display: block; }
+#fMeta { margin: -8px 0 14px; font-size: 12px; color: #6b6a65; line-height: 1.5; }
+#fMeta:empty { display: none; }
+.taskNoteTooltip .tooltipMeta { opacity: .75; font-size: .92em; }
 .editModal.awariaMode .hideInAwaria { display: none !important; }
 .editModal.awariaMode #modalTitle { color: #dc2626; }
 .task.fragFirst { border-right: 3px dashed rgba(255,255,255,0.85); cursor: pointer; }
@@ -910,6 +913,7 @@ body.ib .stepBtn:hover{background:var(--ib-atrament);color:#fff}
 <div id="editModalOverlay" class="modalOverlay hidden">
   <div class="modal editModal">
     <h3 id="modalTitle">Zadanie</h3>
+    <div id="fMeta"></div>
     <div id="awariaHint">Kafelek AWARIA: wybierz maszynę, dzień oraz godziny Od / Do. W notatce możesz opisać, co się stało. Kafelek będzie tęczowy w planerze i w podglądzie. Żeby wrócić do zwykłego zadania, kliknij „AWARIA ✓” pod notatką.</div>
     <label>Nazwa
       <input type="text" id="fLabel">
@@ -1444,8 +1448,31 @@ function rowToTask(r) {
     qty: (r.ilosc === null || r.ilosc === undefined) ? null : r.ilosc,
     color: r.kolor || DEFAULT_COLOR, note: r.uwagi || "", done: !!r.zrobione,
     calcProduct: r.produkt_kalk || "",
-    calcSheets: (r.arkusze_kalk === null || r.arkusze_kalk === undefined) ? null : r.arkusze_kalk
+    calcSheets: (r.arkusze_kalk === null || r.arkusze_kalk === undefined) ? null : r.arkusze_kalk,
+    meta: rowMeta(r)
   };
+}
+// Signatures written by the database (12-plan-podpisy.sql): who created the task and, if someone
+// else changed it later, who and when. Read-only here: taskToRow never sends them back.
+function rowMeta(r) {
+  return { id: r.id, createdBy: r.utworzyl || "", createdAt: r.utworzono || null, editedBy: r.edytowal || "", editedAt: r.edytowano || null };
+}
+// Copies of a task (Kopiuj, copy-drag) carry the original's meta object; only show it on the task it belongs to.
+function taskMeta(t) { return (t && t.meta && t.meta.id === t.id) ? t.meta : null; }
+function fmtStamp(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function metaLines(t) {
+  const m = taskMeta(t);
+  if (!m) return [];
+  const out = [];
+  if (m.createdBy) out.push(`Utworzył: ${m.createdBy}, ${fmtStamp(m.createdAt)}`);
+  if (m.editedBy) out.push(`Edytował: ${m.editedBy}, ${fmtStamp(m.editedAt)}`);
+  return out;
 }
 function taskToRow(t) {
   return {
@@ -1541,7 +1568,12 @@ async function reloadFromDb() {
   const snap = new Map();
   for (const t of tasks) { const r = taskToRow(t); snap.set(r.id, JSON.stringify(r)); }
   const machines = mRows.filter(m => m.aktywna).map(m => m.nazwa);
-  if (sameSnapshot(snap, syncedTasks) && JSON.stringify(machines) === JSON.stringify(syncedMachines)) return;  // nothing new (e.g. our own echo)
+  if (sameSnapshot(snap, syncedTasks) && JSON.stringify(machines) === JSON.stringify(syncedMachines)) {
+    // nothing new in the plan (e.g. our own echo) — but the database may have just signed our changes
+    const byId = new Map(tasks.map(t => [t.id, t.meta]));
+    for (const t of state.tasks) { const m = byId.get(t.id); if (m) t.meta = m; }
+    return;
+  }
   state.tasks = tasks;
   state.machines = machines;
   syncedTasks = snap;
@@ -1783,6 +1815,7 @@ function showNoteTooltip(target, task) {
   if (task.materialQty && String(task.materialQty).trim()) appendLine(`Ilość surowca: ${task.materialQty}`);
   if (task.qty !== undefined && task.qty !== null) appendLine(`Ilość: ${task.qty} szt.`);
   if (task.note && task.note.trim()) appendLine(task.note);
+  for (const line of metaLines(task)) { appendLine(line); tip.lastChild.className = "tooltipMeta"; }
   tip.style.display = "flex";
   tip.style.left = "0px";
   tip.style.top = "0px";
@@ -3097,6 +3130,7 @@ function openEditModal(task, isNew) {
   updateShiftAllHint();
   document.getElementById("shiftAllSection").classList.toggle("hidden", isNew);
   document.getElementById("modalTitle").textContent = isNew ? "Nowe zadanie" : "Edytuj zadanie";
+  document.getElementById("fMeta").textContent = isNew ? "" : metaLines(task).join(" · ");
   document.getElementById("fLabel").value = task.label || "";
   fillContractorList();
   document.getElementById("fContractor").value = task.contractor || "";

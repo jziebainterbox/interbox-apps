@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 2026-12-23 — planer v27: podpisy zleceń
+- W dymku i oknie zlecenia: „Utworzył: login, data” oraz „Edytował: login, data” (tylko gdy zmieniał ktoś inny niż autor).
+- Baza: `sql/planowanie/12-plan-podpisy.sql` (podpisy wpisuje baza z zalogowanego konta), wycofanie `12-wycofanie.sql`. Uruchomione na produkcji przed wgraniem planera.
+
 ## 2026-12-07 — podgląd v9: pełny ekran
 - Przycisk „Pełny ekran” na pasku (pod mysz i dotyk) i klawisz F (włącz / wyłącz).
 
@@ -27,7 +31,8 @@
 - Struktura bazy w `sql/` (bez danych firmy).
 
 ## Planer produkcji
-- **v26** — widok tygodnia pon–nd, „dzień” w obrębie tygodnia, bez „Dni 14”.
+- **v27** — podpisy: kto utworzył / kto edytował zlecenie.
+- v26 — widok tygodnia pon–nd, „dzień” w obrębie tygodnia, bez „Dni 14”.
 - v25 — napis z faktycznie widocznymi dniami; „Dni 1/3/7/14” bez przeskoków.
 - v24 — przycisk AWARIA (tęczowy kafelek), przyciski „dzień” bez zatrzymania na brzegu widoku.
 - v20 — pole „Kontrahent” na zleceniu, trzy kolory + wolny wybór.
